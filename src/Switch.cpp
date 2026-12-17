@@ -89,6 +89,95 @@ void Switch::Loop()
   }
 }
 
+const bool Switch::_getDeviceState(char *buffer, int size)
+{
+  SLOG_INFO_PRINTF("Switch DeviceState.");
+
+  char _tmp_str[64];
+
+  strcpy(buffer, "[");
+/*
+json
+{
+  "Value": [
+    {
+      "Name": "GetSwitch0",
+      "Value": true
+    },
+    {
+      "Name": "GetSwitchValue0",
+      "Value": 1.0
+    },
+    {
+      "Name": "StateChangeComplete0",
+      "Value": true
+    },
+    {
+      "Name": "GetSwitch1",
+      "Value": false
+    },
+    {
+      "Name": "GetSwitchValue1",
+      "Value": 0.0
+    },
+    {
+      "Name": "StateChangeComplete1",
+      "Value": true
+    },
+    {
+      "Name": "TimeStamp",
+      "Value": "2026-12-17T12:27:00.1234567Z"
+    }
+  ],
+  "ClientTransactionID": 1001,
+  "ServerTransactionID": 42,
+  "ErrorNumber": 0,
+  "ErrorMessage": ""
+}
+
+  for(int i=0; i<k_num_of_switch_devices; i++)
+  {
+    if(i < 16)
+    {
+      snprintf(_tmp_str, sizeof(_tmp_str), "\"GetSwitch%i\" : %i,", i, (AlpacaSwitch::GetValue(i) ? 1 : 0));
+      strcat(buffer, _tmp_str);
+    }
+    else
+    {
+      snprintf(_tmp_str, sizeof(_tmp_str), "\"GetSwitchValue%i\" : %i,", i, (int)(AlpacaSwitch::GetSwitchValue(i)));
+      strcat(buffer, _tmp_str);
+    }
+  }
+*/
+
+  for(int i=0; i<k_num_of_switch_devices; i++)
+  {
+    snprintf(_tmp_str, sizeof(_tmp_str), "{\"Name\":\"GetSwitch%i\",\"Value\":%s},", i, (AlpacaSwitch::GetValue(i) ? "true" : "false"));
+    strcat(buffer, _tmp_str);
+  }
+
+  for(int i=0; i<k_num_of_switch_devices; i++)
+  {
+    snprintf(_tmp_str, sizeof(_tmp_str), "{\"Name\":\"GetSwitchValue%i\",\"Value\":%d},", i, (int)(AlpacaSwitch::GetSwitchValue(i)));
+    strcat(buffer, _tmp_str);
+  }
+
+  for(int i=0; i<k_num_of_switch_devices; i++)
+  {
+    snprintf(_tmp_str, sizeof(_tmp_str), "{\"Name\":\"StateChangeComplete%i\",\"Value\":true},", i);
+    strcat(buffer, _tmp_str);
+  }
+
+  snprintf(_tmp_str, sizeof(_tmp_str), "{\"Name\":\"TimeStamp\",\"Value\":%lu},", millis());
+  strcat(buffer, _tmp_str);
+
+  int idx = strlen(buffer);
+  buffer[idx-1] = ']';
+  buffer[idx] = 0;
+
+  return true;
+}
+
 /**
  * This methode is called by AlpacaSwitch to manipulate physical device
  */
@@ -117,7 +206,7 @@ const bool Switch::_writeSwitchValue(uint32_t id, double value)
   DebugSwitchDevice(id);
 #endif
   result = true;
-  SLOG_DEBUG_PRINTF("id=%d value=%f result=%s", id, value, result ? "true" : "false");
+  SLOG_DEBUG_PRINTF("id=%lu value=%f result=%s", id, value, result ? "true" : "false");
 
   return result;
 }
@@ -128,13 +217,13 @@ void Switch::AlpacaReadJson(JsonObject &root)
 	DBG_JSON_PRINTFJ(SLOG_NOTICE, root, "SWITCH READ BEGIN (root=<%s>) ...\n", _ser_json_);
 	AlpacaSwitch::AlpacaReadJson(root);
 
-	char title[32] = "";
+	//char title[32] = "";
   if (JsonObject obj_config = root["Switch_Configuration"])
   {
     char sw_name[kSwitchNameSize] = "";
     for (uint32_t u = 0; u < GetMaxSwitch(); u++)
     {
-      snprintf(sw_name, sizeof(sw_name), "Ch_%d", u);
+      snprintf(sw_name, sizeof(sw_name), "Ch_%lu", u);
       InitSwitchName(u, obj_config[sw_name] | GetSwitchName(u));
       DBG_JSON_PRINTFJ(SLOG_NOTICE, obj_config, "... title=%s obj_config=<%s> \n", sw_name, _ser_json_);
     }
@@ -153,7 +242,7 @@ void Switch::AlpacaWriteJson(JsonObject &root)
   char sw_name[kSwitchNameSize] = "";
   for (uint32_t u = 0; u < GetMaxSwitch(); u++)
   {
-    snprintf(sw_name, sizeof(sw_name), "Ch_%d", u);
+    snprintf(sw_name, sizeof(sw_name), "Ch_%lu", u);
     obj_config[sw_name] = (String)GetSwitchName(u);
     DBG_JSON_PRINTFJ(SLOG_NOTICE, obj_config, "... title=%s obj_config=<%s> \n", sw_name, _ser_json_);
   }

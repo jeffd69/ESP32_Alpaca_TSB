@@ -46,7 +46,7 @@ void Dome::Loop()
 				d_slewing = false;
 				d_timer_ini = 0;
 				d_timer_end = 0;
-				d_relay_close = false;							// turn relays OFF
+				d_relay_close = false;									// turn relays OFF
 				d_relay_open = false;
 				return;
 			}
@@ -90,10 +90,30 @@ void Dome::Loop()
 	}
 }
 
+const bool Dome::_getDeviceState(char *buffer, int size)
+{
+	SLOG_INFO_PRINTF("Dome DeviceState.");
+
+	char _tmp_str[64];
+
+	snprintf(_tmp_str, sizeof(_tmp_str), "[{\"Name\":\"ShutterStatus\",\"Value\":%i},", (int)d_shutter);
+    strcat(buffer, _tmp_str);
+
+	snprintf(_tmp_str, sizeof(_tmp_str), "[{\"Name\":\"Slewing\",\"Value\":%s},", (d_slewing == true ? "true" : "false"));
+    strcat(buffer, _tmp_str);
+
+	snprintf(_tmp_str, sizeof(_tmp_str), "{\"Name\":\"TimeStamp\",\"Value\":%lu}]", millis());
+    strcat(buffer, _tmp_str);
+
+	return true;
+}
+
 const bool Dome::_putAbort()	// stops shutter motor, sets _shutter to error, set _slew to false
 {
     d_shutter = AlpacaShutterStatus_t::kError;
-	d_slewing = false;
+	// d_slewing = false;
+	d_slewing_to_false = true;		// set the flag. In the write_shift_register(), d_slewing is set to false after setting the output on 595
+
 	d_timer_ini = 0;
 	d_timer_end = 0;
 	d_relay_close = false;		// turn relays OFF
@@ -107,12 +127,18 @@ const bool Dome::_putClose()
 {
     if( d_shutter == AlpacaShutterStatus_t::kOpening ) {
 		SLOG_WARNING_PRINTF("WARNING! Dome close command ignored while opening");
-		return false;
+		// return false;
 	}
-	
-	if( d_shutter == AlpacaShutterStatus_t::kClosing ) {
+	else if( d_shutter == AlpacaShutterStatus_t::kClosing )
+	{
 		SLOG_INFO_PRINTF("INFO Dome is already closing. Command ignored.");
-	} else {
+	}
+	else if( d_shutter == AlpacaShutterStatus_t::kClosed )
+	{
+		SLOG_INFO_PRINTF("INFO Dome is already closed. Command ignored.");
+	}
+	else	// from status opened or error
+	{
 		d_slewing = true;
 		d_shutter = AlpacaShutterStatus_t::kClosing;
 		d_timer_ini = millis();
@@ -130,13 +156,16 @@ const bool Dome::_putOpen()
 {
     if( d_shutter == AlpacaShutterStatus_t::kClosing ) {
 		SLOG_WARNING_PRINTF("WARNING! Dome open command ignored while closing");
-		return false;
+		//return false;
 	}
-	
-	if( d_shutter == AlpacaShutterStatus_t::kOpening ) {
+	else if( d_shutter == AlpacaShutterStatus_t::kOpening ) {
 		SLOG_INFO_PRINTF("INFO Dome is already opening. Command ignored.");
-	} else {
-		SLOG_INFO_PRINTF("Dome command open received.");
+	}
+	else if( d_shutter == AlpacaShutterStatus_t::kOpen ) {
+		SLOG_INFO_PRINTF("INFO Dome is already opened. Command ignored.");
+	}
+	else
+	{
 		d_slewing = true;
 		d_shutter = AlpacaShutterStatus_t::kOpening;
 		d_timer_ini = millis();
@@ -144,6 +173,7 @@ const bool Dome::_putOpen()
 
 		d_relay_close = false;			// turn close relays OFF
 		d_relay_open = true;			// turn open relays ON
+		SLOG_INFO_PRINTF("Dome command open received.");
 	}
 	
 	return true;
@@ -166,18 +196,18 @@ void Dome::AlpacaReadJson(JsonObject &root)
 	AlpacaDome::AlpacaReadJson(root);
 
 	if (JsonObject obj_config = root["Dome_Configuration"]) {
-		String _str =(obj_config["Use_limit_switches"] | _str);
-		uint32_t _to = obj_config["Shutter_timeout"] | d_timeout;
+		String _str_use_limits =(obj_config["Use_limit_switches"] | _str_use_limits);
+		uint32_t _timeout = obj_config["Shutter_timeout"] | d_timeout;
 		
-		if((_to < 1) || (_to > 300)) {	// validate 0~300s
-			_to = 60;
+		if((_timeout < 1) || (_timeout > 300)) {	// validate 0~300s
+			_timeout = 60;
 		}
 		
-		_str.toLowerCase();
-		d_use_switch = (_str == "true" ? true : false);
-		d_timeout = _to;
+		_str_use_limits.toLowerCase();
+		d_use_switch = (_str_use_limits == "true" ? true : false);
+		d_timeout = _timeout;
 
-		SLOG_PRINTF(SLOG_INFO, "...DOME READ END  _use_switch=%s _timeout=%i\n", (d_use_switch ? "true" : "false"), d_timeout);
+		SLOG_PRINTF(SLOG_INFO, "...DOME READ END  _use_switch=%s _timeout=%li\n", (d_use_switch ? "true" : "false"), d_timeout);
 	} else {
 		SLOG_PRINTF(SLOG_WARNING, "...DOME READ END no configuration\n");
 	}

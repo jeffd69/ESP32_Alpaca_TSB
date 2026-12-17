@@ -34,6 +34,8 @@ AlpacaServer alpaca_server(ALPACA_MNG_SERVER_NAME, ALPACA_MNG_MANUFACTURE, ALPAC
 uint16_t _shift_reg_in, _shift_reg_out, _prev_shift_reg_out;
 bool d_open_button, d_close_button, d_switch_opened, d_switch_closed;
 bool d_relay_open, d_relay_close;
+bool d_slewing_to_false;
+bool d_slewing;
 
 uint8_t _safemon_inputs;						// status of safety monitor 0->safe
 uint32_t tmr_rain_ini, tmr_rain_len;			// timers for rain delay and alarm duration
@@ -76,12 +78,12 @@ void checkForRestart(void);
 
 void setup()
 {
-	pinMode(IN_PIN_AP_SET, INPUT_PULLUP);             	// net configuration button (WARNING no pullup on chip)
+	pinMode(IN_PIN_AP_SET, INPUT);             			// net configuration button (WARNING no pullup on chip)
 	pinMode(OUT_PIN_AP_LED, OUTPUT);           			// net configuration LED
 	digitalWrite(OUT_PIN_AP_LED, HIGH);        			// turn LED OFF
 	delay(100);
 
-	if( LOW == digitalRead(IN_PIN_AP_SET)) {	// Entering WiFi provisioning mode.
+	if( LOW == digitalRead(IN_PIN_AP_SET)) {			// Entering WiFi provisioning mode.
 		provisioning();
 	}
 
@@ -144,24 +146,24 @@ void loop()
 	if( domeDevice.GetNumberOfConnectedClients() > 0 ) {
 		_shift_reg_out |= BIT_DOME;							// Dome connected LED ON
 
-		if( _shift_reg_in & BIT_FC_CLOSE )                	// handle close switch input
+		if( _shift_reg_in & BIT_FC_CLOSE )                	// manage close switch input
 			d_switch_closed = true;
 		else
 			d_switch_closed = false;
 
-		if( _shift_reg_in & BIT_FC_OPEN )                 	// handle open switch input
+		if( _shift_reg_in & BIT_FC_OPEN )                 	// manage open switch input
 			d_switch_opened = true;
 		else 
 			d_switch_opened = false;
 
-		if( d_relay_close && !d_switch_closed ){			// handle close relay bit in the out shift register
+		if( d_relay_close && !d_switch_closed ){			// manage close relay bit in the out shift register
 			_shift_reg_out |= BIT_ROOF_CLOSE;
 			_shift_reg_out &= ~BIT_ROOF_OPEN;
 		} else {
 			_shift_reg_out &= ~BIT_ROOF_CLOSE;
 		}
 		
-		if( d_relay_open && !d_switch_opened) {				// handle open relay bit in the out shift register
+		if( d_relay_open && !d_switch_opened) {				// manage open relay bit in the out shift register
 			_shift_reg_out |= BIT_ROOF_OPEN;
 			_shift_reg_out &= ~BIT_ROOF_CLOSE;
 		} else {
@@ -171,22 +173,22 @@ void loop()
 		_shift_reg_out &= ~BIT_DOME;		// Dome connected LED OFF
 
 		// set flags according to bits in shift registers
-		if( _shift_reg_in & BIT_BUTTON_CLOSE)   	// if no clients connected, handle manual close button
+		if( _shift_reg_in & BIT_BUTTON_CLOSE)   	// if no clients connected, manage manual close button
 			d_close_button = true;
 		else
 			d_close_button = false;
 		
-		if( _shift_reg_in & BIT_BUTTON_OPEN )   	// if no clients connected, handle manual open button
+		if( _shift_reg_in & BIT_BUTTON_OPEN )   	// if no clients connected, manage manual open button
 			d_open_button = true;
 		else
 			d_open_button = false;
 		
-		if( _shift_reg_in & BIT_FC_CLOSE )      	// handle close switch
+		if( _shift_reg_in & BIT_FC_CLOSE )      	// manage close switch
 			d_switch_closed = true;
 		else
 			d_switch_closed = false;
 
-		if( _shift_reg_in & BIT_FC_OPEN )       	// handle open switch
+		if( _shift_reg_in & BIT_FC_OPEN )       	// manage open switch
 			d_switch_opened = true;
 		else 
 			d_switch_opened = false;
@@ -200,7 +202,7 @@ void loop()
 			_shift_reg_out |= BIT_ROOF_OPEN;   			// set open relay bit in the shift register
 			_shift_reg_out &= ~BIT_ROOF_CLOSE;			// be sure to clear CLOSE RELAY bit
 		} else {
-			_shift_reg_out &= ~BIT_ROOF_CLOSE;			// bclear CLOSE RELAY bit
+			_shift_reg_out &= ~BIT_ROOF_CLOSE;			// clear CLOSE RELAY bit
 			_shift_reg_out &= ~BIT_ROOF_OPEN;			// clear OPEN RELAY bit
 		}
 	}
@@ -252,13 +254,13 @@ void loop()
 	if( switchDevice.GetNumberOfConnectedClients() > 0)
 	{
 		uint32_t i;
-		uint16_t p;
+		uint16_t p = 0;
 
 		_shift_reg_out |= BIT_SWITCH;		// Switch connected LED ON
 
 		for(i=0; i<8; i++)
 		{
-			if((_shift_reg_in & (1 << i) != 0))         // set _sw_in[] according to shift register inputs
+			if((_shift_reg_in & (1 << i)) != 0)         // set _sw_in[] according to shift register inputs
 				_sw_in[i] = true;
 			else
 				_sw_in[i] = false;
@@ -271,15 +273,15 @@ void loop()
 
 		for(i=0; i<4; i++)
 		{
-			if( _prev_sw_pwm[i] != _sw_pwm[i] ) {				// update pwm only if different
+			if( _prev_sw_pwm[i] != _sw_pwm[i] ) {					// update pwm only if different
 				_prev_sw_pwm[i] = _sw_pwm[i];
 
-				if( p == 0) {                                   // set PWM pin to 0
+				if( _prev_sw_pwm[i] == 0) {                         // set PWM pin to 0
 					digitalWrite(_sw_pwm_pins[i], LOW);
-				} else if( p == 100) {                          // set PWM pin to 1
+				} else if( _prev_sw_pwm[i] == 100) {				// set PWM pin to 1
 					digitalWrite(_sw_pwm_pins[i], HIGH);
 				} else {         
-					p = ((uint16_t)_sw_pwm[i] * 255) / 100;		// set PWM value
+					p = ((uint16_t)_sw_pwm[i] * 255) / 100;			// set PWM value
 					analogWrite(_sw_pwm_pins[i], (int)p);
 				}
 			}
@@ -306,19 +308,9 @@ void loop()
 	if(( millis() - tmr_LED ) < 1000 ) {                 	// blink CPU OK LED
 	
 		if(( millis() - tmr_LED ) < 500 )
-		{
 			_shift_reg_out |= BIT_CPU_OK;		// CPU LED ON
-			//if( domeDevice.GetNumberOfConnectedClients() > 0) _shift_reg_out |= BIT_DOME;			// Dome connected LED ON
-			//if( safemonDevice.GetNumberOfConnectedClients() > 0) _shift_reg_out |= BIT_SAFEMON; 	// Sefemon connected LED ON
-			//if( switchDevice.GetNumberOfConnectedClients() > 0) _shift_reg_out |= BIT_SWITCH;		// Switch connected LED ON
-		}
 		else
-		{
 			_shift_reg_out &= ~BIT_CPU_OK;		// CPU LED OFF
-			//_shift_reg_out &= ~BIT_DOME;		// Dome connected LED OFF
-			//_shift_reg_out &= ~BIT_SAFEMON;		// Sefemon connected LED OFF
-			//_shift_reg_out &= ~BIT_SWITCH;		// Switch connected LED OFF
-		}
 	} else {
 		tmr_LED = millis();
 	}
@@ -436,8 +428,13 @@ void flush_rx(void) { for(int i=0; i< UART1_BUFFER; i++) rx_1_buffer[i] = 0; }
 
 // if wifi is not configured, setup WiFiManager to configure via web
 void provisioning() {
-	WiFi.mode(WIFI_STA); // explicitly set mode, esp defaults to STA+AP
 	Serial.begin(115200);
+
+	WiFi.mode(WIFI_STA); 	// explicitly set mode, esp defaults to STA+AP
+	uint8_t mac[6];			// array for mac address
+	WiFi.macAddress(mac);
+	char mySTAname[32];		// custom name with last three digits of mac
+	sprintf(mySTAname,"AP_%02x%02x%02x", mac[3], mac[4], mac[5]);
 
 	//WiFiManager, Local intialization. Once its business is done, there is no need to keep it around
 	WiFiManager wm;
@@ -469,11 +466,11 @@ void provisioning() {
 	}
 
 	// Automatically connect using saved credentials,
-	// if connection fails, it starts an access point with the specified name ( "Alpaca_TSB_AP")
+	// if connection fails, it starts an access point with the specified name ( mySTAname )
 	wm.setConfigPortalTimeout(300);
 
 	bool res;
-	res = wm.autoConnect("Alpaca_TSB_AP","password");     // password protected ap
+	res = wm.autoConnect(mySTAname,"password");     // password protected ap
 
 	if(!res) {
 		Serial.println("Failed to connect");
@@ -496,6 +493,13 @@ void normal_boot() {
 	SLOG_INFO_PRINTF("Try to connect with WiFi\n");
 
 	WiFi.mode(WIFI_STA);
+
+	uint8_t mac[6];			// array for mac address
+	WiFi.macAddress(mac);
+	char mySTAname[32];		// custom name with last three digits of mac
+	sprintf(mySTAname,"TSBoard_%02x%02x%02x", mac[3], mac[4], mac[5]);
+
+	WiFi.setHostname(mySTAname);
 	WiFi.begin(); 			// (DEFAULT_SSID, DEFAULT_PWD);
 
 	SLOG_INFO_PRINTF("Connecting to WiFi ..\n");
@@ -587,6 +591,11 @@ void write_shift_register( uint16_t value )
 	delayMicroseconds(1);
 	digitalWrite(SR_OUT_PIN_STCP, LOW);         // 12
 	digitalWrite(SR_OUT_PIN_OE, LOW);           // 13 enable output
+
+	if( d_slewing_to_false ) {					// relays open and/or close are switched off. set d_slewing to false and clear flag
+		d_slewing = false;
+		d_slewing_to_false = false;
+	}
 }
 
 // initialize IOs and pin status
@@ -638,8 +647,8 @@ void init_IO( void ) {
 	usleep(10);
 	digitalWrite(SR_OUT_PIN_MR, HIGH);
 
-	analogWriteFrequency(1000);         // set PWM 1KHz 8bits
-	analogWriteResolution(8);
+	analogWriteFrequency(OUT_PIN_PWM0, 1000);         // set PWM 1KHz 8bits
+	analogWriteResolution(OUT_PIN_PWM0, 8);
 
 	Serial1.begin(9600, SERIAL_8N1, IN_PIN_RX1, OUT_PIN_TX1);
 }

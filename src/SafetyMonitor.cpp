@@ -83,9 +83,9 @@ const bool SafetyMonitor::_getIsSafe()
 
 void SafetyMonitor::AlpacaReadJson(JsonObject &root)
 {
-	DBG_JSON_PRINTFJ(SLOG_NOTICE, root, "SAFEMON READ BEGIN (root=<%s>) ...\n", _ser_json_);
+	DBG_JSON_PRINTFJ(SLOG_NOTICE, root, "SAFEMON READ BEGIN (root=%s) ...\n", _ser_json_);
 	AlpacaSafetyMonitor::AlpacaReadJson(root);
-	bool _valid;
+	//bool _valid;
 
 	if (JsonObject obj_config = root["SafetyMonitor_Configuration"])
 	{
@@ -167,7 +167,7 @@ void SafetyMonitor::AlpacaWriteJson(JsonObject &root)
 {
 	SLOG_PRINTF(SLOG_NOTICE, "SAFEMON WRITE BEGIN ...\n");
 	AlpacaSafetyMonitor::AlpacaWriteJson(root);
-	char buff[16];
+	//char buff[16];
 
 	// Config
 	JsonObject obj_config = root["SafetyMonitor_Configuration"].to<JsonObject>();
@@ -190,7 +190,7 @@ void SafetyMonitor::AlpacaWriteJson(JsonObject &root)
 	snprintf(_msg, sizeof(_msg), "          hum limit %i, hum in use %s, light limit %i, light in use %s", _hum_limit, _use_hum ? "Yes" : "No", _light_limit, _use_light ? "Yes" : "No");
 	Serial.println(_msg);
 
-	DBG_JSON_PRINTFJ(SLOG_NOTICE, root, "...SAFEMON WRITE END root=<%s>\n", _ser_json_);
+	DBG_JSON_PRINTFJ(SLOG_NOTICE, root, "...SAFEMON WRITE END root= %s\n", _ser_json_);
 }
 
 

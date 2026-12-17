@@ -18,6 +18,7 @@ class Switch : public AlpacaSwitch
 {
 private:
     const bool _writeSwitchValue(uint32_t id, double value);
+    const bool _getDeviceState(char *buffer, int size);
 
     void AlpacaReadJson(JsonObject &root);
     void AlpacaWriteJson(JsonObject &root);

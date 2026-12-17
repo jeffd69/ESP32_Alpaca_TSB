@@ -21,23 +21,26 @@ enum struct ShutterStatus_t
 
 extern bool d_switch_opened, d_switch_closed;
 extern bool d_relay_open, d_relay_close;
+extern bool d_slewing, d_slewing_to_false;
 
 class Dome : public AlpacaDome
 {
 private:
 
 	AlpacaShutterStatus_t d_shutter;		// shutter status
-	bool d_slewing;							// true when shutter is moving
-	bool d_use_switch;					// if true, use limit switches, else use timeout
-	int32_t d_timeout;					// open/close timeout
+	// bool d_slewing;							// true when shutter is moving
+	bool d_use_switch;						// if true, use limit switches, else use timeout
+	int32_t d_timeout;						// open/close timeout
 	int32_t d_timer_ini;					// timer init of movement
 	int32_t d_timer_end;					// timer init of movement
 
-	const bool _putAbort();				// to be implemented here
+	const bool _putAbort();					// to be implemented here
 	const bool _putClose();
 	const bool _putOpen();
 	const AlpacaShutterStatus_t _getShutter();
 	const bool _getSlewing();
+	const bool _getDeviceState(char *buffer, int size);
+	
 	void AlpacaReadJson(JsonObject &root);
 	void AlpacaWriteJson(JsonObject &root);
 
