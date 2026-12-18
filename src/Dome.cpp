@@ -99,7 +99,7 @@ const bool Dome::_getDeviceState(char *buffer, int size)
 	snprintf(_tmp_str, sizeof(_tmp_str), "[{\"Name\":\"ShutterStatus\",\"Value\":%i},", (int)d_shutter);
     strcat(buffer, _tmp_str);
 
-	snprintf(_tmp_str, sizeof(_tmp_str), "[{\"Name\":\"Slewing\",\"Value\":%s},", (d_slewing == true ? "true" : "false"));
+	snprintf(_tmp_str, sizeof(_tmp_str), "{\"Name\":\"Slewing\",\"Value\":%s},", (d_slewing == true ? "true" : "false"));
     strcat(buffer, _tmp_str);
 
 	snprintf(_tmp_str, sizeof(_tmp_str), "{\"Name\":\"TimeStamp\",\"Value\":%lu}]", millis());

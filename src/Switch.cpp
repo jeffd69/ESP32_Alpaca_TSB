@@ -175,6 +175,8 @@ json
   buffer[idx-1] = ']';
   buffer[idx] = 0;
 
+  printf("buffer: %s\n", buffer);
+
   return true;
 }
 
